@@ -393,10 +393,16 @@ function editarGasto(id) {
   });
   ligaCartao(d.querySelector('form'), !!g.grupo);
   d.querySelector('form').insertAdjacentHTML('beforeend', '<button type="button" class="ln perigo-txt" id="ap">Apagar este lançamento</button>');
-  d.querySelector('#ap').onclick = () => confirmar('Apagar este lançamento?', g.desc + ', ' + R(g.valor), 'Apagar', () => apagarItem(id), true);
+  d.querySelector('#ap').onclick = () => confirmar('Apagar este lançamento?', g.desc + ', ' + R(g.valor) + doRoleAviso(id), 'Apagar', () => apagarItem(id), true);
   if (!g.grupo) return;
   d.querySelector('form').insertAdjacentHTML('beforeend', '<button type="button" class="ln perigo-txt" id="apt">Apagar todas as parcelas</button>');
-  d.querySelector('#apt').onclick = () => confirmar('Apagar as ' + g.vezes + ' parcelas?', g.desc + ': todos os meses desta compra.', 'Apagar todas', () => vivos('gasto').filter(x => x.dados.grupo === g.grupo).forEach(x => apagarItem(x.id)), true);
+  d.querySelector('#apt').onclick = () => confirmar('Apagar as ' + g.vezes + ' parcelas?', g.desc + ': todos os meses desta compra.' + doRoleAviso(id), 'Apagar todas', () => vivos('gasto').filter(x => x.dados.grupo === g.grupo).forEach(x => apagarItem(x.id)), true);
+}
+const passam = total => { const r = resumo(); return r.renda && total > r.renda ? 'Os potes somam ' + R(total) + ', mais do que entra (' + R(r.renda) + ').' : ''; };
+function avisaPotes(f, soma) {
+  f.querySelector('.erro').insertAdjacentHTML('beforebegin', '<p class="falta" data-passam role="status"></p>');
+  const ve = () => f.querySelector('[data-passam]').textContent = passam(soma());
+  f.addEventListener('input', ve); ve();
 }
 function editarPote(id) {
   const p = id ? itens[id].dados : { nome: '', limite: 0 };
@@ -404,12 +410,13 @@ function editarPote(id) {
     if (!f.nome.value.trim()) return 'Dê um nome ao pote.';
     salvarPote(id, f.nome.value.trim(), centavos(f.valor.value)); fecha();
   });
+  const fp = d.querySelector('form'); avisaPotes(fp, () => centavos(fp.valor.value) + vivos('pote').filter(x => x.id !== id).reduce((t, x) => t + x.dados.limite, 0));
   if (!id) return;
   d.querySelector('form').insertAdjacentHTML('beforeend', '<button type="button" class="ln perigo-txt" id="ap">Excluir este pote</button>');
   d.querySelector('#ap').onclick = () => confirmar('Excluir o pote ' + p.nome + '?', 'Os gastos dele continuam anotados e passam a sair da sobra.', 'Excluir pote', () => apagarItem(id), true);
 }
 function editarConta(id) {
-  const c = id ? itens[id].dados : { nome: '', valor: 0, dia: 10, meio: 'boleto' };
+  const c = id ? itens[id].dados : { nome: '', valor: 0, dia: 0, meio: 'boleto' };
   const d = formulario(id ? 'Mudar conta' : 'Nova conta do mês', linha('Nome (se quiser)', `<input class="in" name="nome" maxlength="40" value="${E(c.nome)}" placeholder="Internet">`) + linha(id ? 'Valor a partir de ' + nomeMes(mes).toLowerCase() : 'Valor', `<input class="in" name="valor" data-din="${id ? valorEm(c, mes) : 0}">`) + linha('Vence no dia', `<input class="in" name="dia" type="number" min="1" max="31" inputmode="numeric" value="${c.dia || ''}"><small class="dm">O dia do mês em que ela vence. Sem o dia, ela não aparece como atrasada.</small>`) + linha('Como é paga (se quiser)', `<select class="in" name="meio">${opcoes(c.meio, 'parcelado')}</select>`) + campoCartao(c.cartao) + campoAte(c.ate) + (id ? listaMudas(c.mudas) + campoMuda() : ''), 'Salvar', f => {
     const v = centavos(f.valor.value); if (!v) return 'Digite o valor.';
     const mu = id ? lerMuda(f, c.mudas) : {}; if (mu.erro) return mu.erro;
@@ -442,7 +449,7 @@ const especieDe = g => g.conta ? 'saida' : g.especie || (/credito|parcelado/.tes
 function resumoDoMes() {
   const r = resumo(), soma = l => l.reduce((t, g) => t + g.valor, 0), mesNome = nomeMes(r.mes).split(' ')[0].toLowerCase();
   const guardado = soma(r.gastos.filter(g => g.especie === 'economia')), saiu = r.gastou - guardado, tags = {};
-  const titulo = `<h2>Como está ${mesNome} ${ajuda('resumo')}</h2>` + dica('resumo');
+  const titulo = `<h2>${r.mes < ymDe(hoje()) ? 'Como foi' : 'Como está'} ${mesNome} ${ajuda('resumo')}</h2>` + dica('resumo');
   if (!r.lancamentos.length && !r.contas.length && !r.renda) return janela(titulo + vazio('Aqui o Tôm conta como anda o seu mês. Comece anotando alguma coisa.', 'Entrou R$ 3.000,00<br>Já saiu R$ 1.200,00', botao('data-add', 'Começar')));
   r.gastos.forEach(g => { if (g.tag) tags[g.tag] = (tags[g.tag] || 0) + g.valor; });
   let corpo;
@@ -482,7 +489,8 @@ function previsao(meses, sim) {
   });
 }
 const selo = v => `<b class="n">${R(v)}</b>`;
-const sobras = v => v < 0 ? (periodo.tras ? 'faltou ' : 'vai faltar ') + R(-v) : 'sobram ' + R(v);
+const junto = v => R(v).replace(/ /g, '\u00a0');
+const sobras = v => v < 0 ? (periodo.tras ? 'faltou ' : 'vai faltar ') + junto(-v) : 'sobram ' + junto(v);
 // no Potes, cada mês é um pote que enche na frente da pessoa; o mais cheio é o mês que mais sobra
 let teto = 1, numPote = 0;
 function marcaMes(saldo, regua = teto) {
@@ -491,7 +499,7 @@ function marcaMes(saldo, regua = teto) {
   return `<svg class="jar${saldo < 0 ? ' seco' : ''}" viewBox="0 0 140 212" aria-hidden="true"><defs><clipPath id="${id}"><path d="${vidro}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="140" height="212" fill="#fff"/><path class="liq" data-y="${y}" style="transform:translateY(232px)" d="M0 0Q35 -9 70 0T140 0V260H0Z" fill="#e23d80"/></g><path d="${vidro}" fill="none" stroke="${traco}" stroke-width="5"/><rect x="24" y="10" width="92" height="24" rx="7" fill="${saldo < 0 ? traco : '#e23d80'}" stroke="${traco}" stroke-width="5"/></svg>`;
 }
 function enche(cx) {
-  cx.querySelectorAll('.liq[data-y]').forEach((l, i) => setTimeout(() => { l.style.transform = `translateY(${l.dataset.y}px)`; l.removeAttribute('data-y'); }, 80 + i * 70));
+  cx.querySelectorAll('.liq[data-y]').forEach((l, i) => setTimeout(() => { l.style.transform = `translateY(${l.dataset.y}px)`; l.removeAttribute('data-y'); }, 80 + Math.min(i, 12) * 70));
 }
 let periodo = { tras: false, n: 12 };
 function passado(n) {
@@ -529,14 +537,20 @@ function futuro() {
   if (!perfil().renda && !resumo().renda) return janela(`<h2>Daqui pra frente ${ajuda('futuro')}</h2>` + dica('futuro') + semRendaHTML() + vazio('Aqui você vê quanto vai sobrar ou faltar nos próximos meses e anos.', 'Janeiro: R$ 210,00<br>Fevereiro: R$ 480,00'));
   const d = janela(`<h2>${periodo.tras ? 'O que passou' : 'Daqui pra frente'} ${ajuda('futuro')}</h2>` + dica('futuro') +
     `<div class="periodo"><button type="button" data-tras="0" aria-pressed="${!periodo.tras}">Para a frente</button><button type="button" data-tras="1" aria-pressed="${periodo.tras}">Para trás</button></div>` +
-    `<div class="periodo">${[[6, '6 meses'], [12, '1 ano'], [24, '2 anos'], [60, '5 anos']].map(([n, t]) => `<button type="button" data-n="${n}" aria-pressed="${periodo.n === n}">${t}</button>`).join('')}<button type="button" data-escolher>Escolher até quando</button></div>` +
-        (periodo.tras ? '' : '<p class="dm">É uma previsão com o que está cadastrado hoje. Quanto mais longe, mais pode mudar. Não entra inflação, juros, rendimento nem aumento que você não cadastrou. Também não conta dinheiro que você já tinha.</p><button type="button" class="paguei" data-simular>Simular sem salvar</button>') +
-    '<div id="lista"></div><button type="button" class="ln" data-mais>Ver mais 12 meses</button>');
-  const cx = d.querySelector('#lista'); listaPeriodo(cx);
-  const refaz = () => { d.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', periodo.n === +b.dataset.n)); listaPeriodo(cx); };
+    `<label class="k">Até quando<select class="in" id="ate">${[[6, '6 meses'], [12, '1 ano'], [24, '2 anos'], [60, '5 anos']].map(([n, t]) => `<option value="${n}">${t}</option>`).join('')}<option value="outro" hidden></option><option value="escolher">Escolher o mês…</option></select></label>` +
+        (periodo.tras ? '' : '<button type="button" class="paguei" data-simular>Simular sem salvar</button>') +
+    '<p class="dm">O pote mais cheio é o mês que mais sobra.</p><div id="lista"></div>' + (periodo.tras ? '' : '<p class="dm">É uma previsão com o que está cadastrado hoje. Quanto mais longe, mais pode mudar. Não entra inflação, juros, rendimento nem aumento que você não cadastrou. Também não conta dinheiro que você já tinha.</p>') + '<button type="button" class="ln" data-mais>Ver mais 12 meses</button>');
+  const cx = d.querySelector('#lista');
+  const lista = d.querySelector('#ate');
+  const refaz = () => { const o = lista.querySelector('[value=outro]'); o.textContent = periodo.n + ' meses'; lista.value = [6, 12, 24, 60].includes(periodo.n) ? String(periodo.n) : 'outro'; listaPeriodo(cx); };
+  refaz();
   d.querySelectorAll('[data-tras]').forEach(b => b.onclick = () => { periodo.tras = b.dataset.tras === '1'; futuro(); });
-  d.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { periodo.n = +b.dataset.n; refaz(); });
-  d.querySelector('[data-escolher]').onclick = e => calMes({ valor: somaMes(ymDe(hoje()), (periodo.tras ? -1 : 1) * (periodo.n - 1)), ancora: e.target, hojeSempre: true, ...(periodo.tras ? { max: ymDe(hoje()) } : { min: ymDe(hoje()) }), escolhe: x => { periodo.n = Math.max(1, Math.min(1200, (periodo.tras ? -1 : 1) * difMes(ymDe(hoje()), x) + 1)); refaz(); } });
+  lista.onchange = () => {
+    if (lista.value !== 'escolher') { periodo.n = +lista.value; return refaz(); }
+    const sinal = periodo.tras ? -1 : 1;
+    refaz();
+    calMes({ valor: somaMes(ymDe(hoje()), sinal * (periodo.n - 1)), ancora: lista, hojeSempre: true, ...(periodo.tras ? { max: ymDe(hoje()) } : { min: ymDe(hoje()) }), escolhe: x => { periodo.n = Math.max(1, Math.min(1200, sinal * difMes(ymDe(hoje()), x) + 1)); refaz(); } });
+  };
   d.querySelector('[data-mais]').onclick = () => { periodo.n += 12; refaz(); };
   const sim = d.querySelector('[data-simular]'); if (sim) sim.onclick = simular;
 }
@@ -605,16 +619,17 @@ function primeirosPassos(r) {
 const rodape = () => `<div class="rodape"><button type="button" class="ln" data-baixar>Baixar planilha para conferir</button><button type="button" class="ln perigo-txt" data-recomecar>Recomeçar do zero</button></div>`;
 const barraMes = () => {
   sessionStorage.setItem('tomapp-mes', mes);
+  const mais = $('#dentro .mais'); if (mais) mais.textContent = mes === ymDe(hoje()) ? '+ Anotar' : '+ Anotar em ' + nomeMes(mes).split(' ')[0].toLowerCase();
   const agora = ymDe(hoje()), aviso = mes > agora ? '<p class="quando futuro"><b>Previsão.</b> É o que está cadastrado hoje.</p>' : mes < agora ? '<p class="quando">O que aconteceu neste mês.</p>' : '';
   const topo = $('#topo-mes'); if (topo) topo.innerHTML = `<div class="meses"><button type="button" class="ln" data-mes="-1" aria-label="Mês anterior">‹</button><button type="button" class="mesNome" data-calendario aria-haspopup="dialog"><b><span class="longo_">${nomeMes(mes)}</span><span class="curto">${nomeMes(mes).slice(0, 3)} ${mes.slice(0, 4)}</span></b><span aria-hidden="true">▾</span></button><button type="button" class="ln" data-mes="1" aria-label="Mês seguinte">›</button></div>`;
   return `${aviso}${mes === agora ? '' : '<p class="quando"><button type="button" class="ln" data-hojemes>Voltar para hoje</button></p>'}<div class="atalhos"><button type="button" data-ver="resumo">Como está o mês</button><button type="button" data-ver="futuro">Daqui pra frente</button><button type="button" data-ver="cartoes">Cartões</button><button type="button" data-ver="role">Rolê e viagem</button></div>`;
 };
 const ESPECIES = {
   entrada: ['Entrou dinheiro', 'salário, comissão, vale', '#08724a', 'Entrada'],
-  saida: ['Paguei uma conta', 'aluguel, luz, boleto', '#f2643d', 'Conta'],
-  diario: ['Gastei', 'mercado, padaria, ônibus', '#3867d6', 'Gasto'],
+  saida: ['Paguei uma conta', 'luz, aluguel, internet', '#f2643d', 'Conta'],
+  diario: ['Gastei', 'Pix, dinheiro ou débito', '#3867d6', 'Gasto'],
   economia: ['Guardei', 'reserva, porquinho', '#12a39a', 'Guardado'],
-  cartao: ['Passei no cartão', 'uma compra ou a fatura', '#a34fc4', 'Cartão']
+  cartao: ['Passei no cartão', 'compra no crédito', '#a34fc4', 'Cartão']
 };
 const REPETE = { mensal: 'todo mês', semanal: 'toda semana', diario: 'todo dia' };
 const detalhe = g => [ 'dia ' + +g.data.slice(8),
@@ -656,6 +671,7 @@ const doRole = (id, k) => vivos('role').filter(x => x.dados.role === id && x.dad
   return !g ? [x] : g.apagado ? [] : [{ ...x, valor: g.dados.valor }];
 });
 const gente = r => [EU, ...r.pessoas];
+const doRoleAviso = id => vivos('role').some(x => x.dados.noMes === id) ? ' Ele é de um rolê e sai de lá também.' : '';
 const diaBR = d => d.split('-').reverse().slice(0, 2).join('/');
 // saldo de cada um (o que pagou menos a sua parte) e o menor número de acertos
 function acertos(r) {
@@ -675,7 +691,7 @@ const semDono = id => doRole(id, 'item').filter(i => !i.de.length).reduce((t, i)
 const frase = a => a.de === EU ? 'Você deve ' + R(a.valor) + ' para ' + a.para : a.de + ' deve ' + R(a.valor) + ' para ' + (a.para === EU ? 'você' : a.para);
 const vencido = r => r.vence && r.vence < isoDe(hoje());
 
-const campoRole = () => `<label class="k">É de um rolê ou viagem? (se quiser)<select class="in" name="role"><option value="">Não</option>${roles().map(r => `<option value="${r.id}">${E(r.nome)}</option>`).join('')}</select>${roles().length ? '' : '<small class="dm">Para dividir, crie o rolê antes em "Rolê e viagem".</small>'}</label>`;
+const campoRole = () => roles().length ? `<label class="k">É de um rolê ou viagem? (se quiser)<select class="in" name="role"><option value="">Não</option>${roles().map(r => `<option value="${r.id}">${E(r.nome)}</option>`).join('')}</select></label>` : '';
 // o gasto entra no mês de quem passou o cartão e também na divisão do rolê (dá para mudar lá)
 function ligaAoRole(role, gasto, desc, valor) {
   if (!role || !itens[role] || itens[role].apagado) return;
@@ -716,10 +732,10 @@ function editarRole(id) {
 function verRole(id) {
   const r = { id, ...itens[id].dados }, itensR = doRole(id, 'item'), pagos = doRole(id, 'pago'), a = acertos(r), sem = semDono(id);
   const d = janela(`<h2>${E(r.nome)} ${ajuda('role')}</h2>` + (r.vence ? `<p class="${vencido(r) && a.length ? 'falta' : ''}">${vencido(r) && a.length ? 'Venceu em ' : 'Pagar até '}${diaBR(r.vence)}</p>` : '') +
-    '<h3>Quem cobra quem</h3>' + (a.length ? a.map((x, i) => `<div class="linha"><span>${E(frase(x))}<small><button type="button" class="ln" data-pagou="${i}">Já ${x.de === EU ? 'paguei' : 'pagou'}</button>${x.de === EU ? '' : ` <button type="button" class="ln" data-lembra="${i}">Lembrar</button>`}</small></span></div>`).join('') : `<p>${itensR.length && !sem ? 'Está tudo certo.' : 'Anote os gastos para ver.'}</p>`) +
+    '<h3>Quem cobra quem</h3>' + (a.length ? a.map((x, i) => `<div class="linha"><span>${E(frase(x))}<small><button type="button" class="mini" data-pagou="${i}">Já ${x.de === EU ? 'paguei' : 'pagou'}</button>${x.de === EU ? '' : ` <button type="button" class="mini" data-lembra="${i}">Lembrar</button>`}</small></span></div>`).join('') : `<p>${itensR.length && !sem ? 'Está tudo certo.' : 'Anote os gastos para ver.'}</p>`) +
     (sem ? `<p class="falta">Falta dizer de quem é: ${R(sem)}. Toque no gasto.</p>` : '') +
     '<h3>Gastos do rolê</h3>' + itensR.map(i => `<button type="button" class="linha" data-item="${i.id}"><span>${E(i.desc)}<small>${i.quem === EU ? 'você pagou' : E(i.quem) + ' pagou'}, ${i.de.length ? 'dividido: ' + E(i.de.join(', ')) : '<em class="falta">ainda não sei de quem é</em>'}</small></span><b class="n">${R(i.valor)}</b></button>`).join('') + botao('data-novo-item', 'Anotar gasto do rolê') +
-    (pagos.length ? '<h3>Já acertado</h3>' + pagos.map(p => `<div class="linha"><span>${E(p.de)} pagou para ${E(p.para)}<small>${diaBR(p.data)} <button type="button" class="ln" data-desfaz="${p.id}">Desfazer</button>${p.noMes ? ' está no seu mês' : ''}</small></span><b class="n">${R(p.valor)}</b></div>`).join('') : '') +
+    (pagos.length ? '<h3>Já acertado</h3>' + pagos.map(p => `<div class="linha"><span>${E(p.de)} pagou para ${p.para === EU ? 'você' : E(p.para)}<small>${diaBR(p.data)} <button type="button" class="ln" data-desfaz="${p.id}">Desfazer</button>${p.noMes ? ' está no seu mês' : ''}</small></span><b class="n">${R(p.valor)}</b></div>`).join('') : '') +
     '<p class="dm">No seu mês entra só o dinheiro que passou por você: o que você pagou, e o que te pagaram.</p>' +
     '<p><button type="button" class="ln" data-muda>Mudar nomes ou data</button> <button type="button" class="ln" data-volta>Outros rolês</button></p><button type="button" class="ln perigo-txt" data-apaga>Apagar este rolê</button>');
   d.querySelector('[data-novo-item]').onclick = () => editarItem(id);
@@ -763,7 +779,7 @@ function editarItem(id, item) {
     if (meu) {
       const gid = g ? i.noMes : novoId(), meio = f.meio.value || g?.meio, cartao = parcelado ? g.cartao : TEM_CARTAO.test(meio || '') ? pegaCartao(f) : '';
       novo.noMes = gid; muda(chave, 'role', novo);
-      muda(gid, 'gasto', { ...(g || { desc: (desc + ' (rolê ' + r.nome + ')').slice(0, 60), data: isoDe(hoje()), pote: null }), valor, meio, cartao });
+      muda(gid, 'gasto', { ...(g || { data: isoDe(hoje()), pote: null }), ...((!g || desc !== i.desc) && { desc: (desc + ' (rolê ' + r.nome + ')').slice(0, 60) }), valor, meio, cartao });
     } else { muda(chave, 'role', novo); if (g) apagarItem(i.noMes); }
     fecha(); depois(); verRole(id);
   });
@@ -783,7 +799,7 @@ function lembrar(r, a) {
   const d = janela(`<h2>Lembrar ${E(a.de)}</h2><label class="k">Mensagem<textarea class="in" id="msg" rows="5">${E(texto)}</textarea></label><p class="dm">O Tôm não manda nada sozinho. Você escolhe o contato e envia.</p><a class="paguei" id="zap" target="_blank" rel="noopener noreferrer">Abrir no WhatsApp</a> <button type="button" class="ln" id="cop">Copiar mensagem</button><p><button type="button" class="ln" id="vt">Voltar ao rolê</button></p>`);
   const m = d.querySelector('#msg'), poe = () => d.querySelector('#zap').href = 'https://wa.me/?text=' + encodeURIComponent(m.value);
   m.oninput = poe; poe();
-  d.querySelector('#cop').onclick = async () => { try { await navigator.clipboard.writeText(m.value); } catch { m.select(); document.execCommand('copy'); } avisa('Mensagem copiada.'); };
+  d.querySelector('#cop').onclick = async () => { try { await navigator.clipboard.writeText(m.value); } catch { m.select(); document.execCommand('copy'); } d.querySelector('#cop').textContent = 'Copiada ✓'; };
   d.querySelector('#vt').onclick = () => verRole(r.id);
 }
 
@@ -845,15 +861,18 @@ function lancar(especie) {
     (abertas.length ? linha('Qual conta', `<select class="in" name="qual"><option value="">Outra, que não está na lista</option>${abertas.map(c => `<option value="${c.id}">${E(c.nome)}, ${R(c.valor)}</option>`).join('')}</select>`) : '') +
     linha('Valor', `<input class="in grande" name="valor" data-din>`) +
     linha('Descrição (se quiser)', `<input class="in" name="desc" maxlength="60" placeholder="${{ entrada: 'Salário', saida: 'Aluguel', diario: 'Padaria', economia: 'Reserva', cartao: 'Tênis' }[especie]}">`) +
-    linha('Data', `<input class="in" name="data" type="date" value="${dataDoMes(mes)}">`) +
     (gasta && !cartao ? linha('Como pagou', `<select class="in" name="meio">${opcoes('')}</select><small class="dm">Serve para separar crédito, débito, Pix e boleto.</small>`) : '') + (gasta ? campoCartao() : '') +
-    linha('Repete', `<select class="in" name="repete">${op(repetir)}</select>`) +
-    `<label class="k vezes" hidden>Em quantas parcelas<input class="in" name="vezes" type="number" min="2" inputmode="numeric"></label><p class="previa" hidden></p>` + ateHTML +
+    (cartao ? linha('Em quantas vezes?', `<select class="in" name="repete">${op([['', 'À vista'], ['parcelado', 'Parcelado']])}</select>`) : '') +
+    `<label class="k vezes" hidden>Em quantas parcelas<input class="in" name="vezes" type="number" min="2" inputmode="numeric"></label><p class="previa" hidden></p>` +
+    (especie === 'saida' ? '<p class="dm">Fatura do cartão: se você já anotou as compras, não anote a fatura.</p>' : '') +
+    '<details class="mais_"><summary>Mais opções</summary>' +
+    linha('Data', `<input class="in" name="data" type="date" value="${dataDoMes(mes)}">`) +
+    (cartao ? '' : linha('Repete', `<select class="in" name="repete">${op(repetir)}</select>`)) + ateHTML +
     (gasta ? campoRole() : '') +
     (gasta && potes.length ? linha('Pote', `<select class="in" name="pote"><option value="">Nenhum</option>${potes.map(p => `<option value="${p.id}">${E(p.nome)}</option>`).join('')}</select>`) : '') +
     (cartao ? '<label class="op"><input type="checkbox" name="fatura"> É o total da fatura</label><p class="dm">Se usar o total, não anote também as compras dela, para não contar duas vezes.</p>' : '') +
-    linha('Etiqueta (se quiser)', '<input class="in" name="tag" maxlength="20" placeholder="viagem">'),
-    'Adicionar', f => {
+    linha('Etiqueta (se quiser)', '<input class="in" name="tag" maxlength="20" placeholder="viagem">') + '</details>',
+    'Anotar', f => {
       const valor = centavos(f.valor.value); if (!valor) return 'Digite o valor.';
       const data = f.data.value || dataDoMes(mes);
       let meio = cartao ? 'credito' : gasta ? f.meio.value : '', repete = f.repete.value;
@@ -881,7 +900,7 @@ function lancar(especie) {
       else {
         const g = novoId();
         muda(g, 'gasto', vezes > 1 ? { ...base, valor, repete: 'parcela', vezes } : { ...base, valor, ...(repete && { repete }), ...(ate && { ate: ate + '-' + dois(ultimoDia(ate)) }) });
-        if (gasta && (vezes > 1 || !repete)) ligaAoRole(f.role.value, g, desc, valor);
+        if (gasta && (vezes > 1 || !repete)) ligaAoRole(f.role?.value, g, desc, valor);
       }
       if (!paga) mes = data.slice(0, 7); fecha(); depois(); avisa(especie === 'saida' && repete === 'mensal' ? 'Anotado como pago neste mês. Ela volta nos próximos.' : vezes > 1 ? vezes + ' parcelas anotadas.' : 'Anotado.');
     });
@@ -930,7 +949,7 @@ function editarSerie(id, data) {
   d.querySelector('form').insertAdjacentHTML('beforeend', (parc ? '' : '<button type="button" class="ln" id="pa">Parar de repetir a partir deste dia</button><br>') + `<button type="button" class="ln perigo-txt" id="ap">Apagar ${parc ? 'todas as parcelas' : 'todas as vezes'}</button>`);
   const antes = new Date(Date.parse(data) - 864e5).toISOString().slice(0, 10);
   const p = d.querySelector('#pa'); if (p) p.onclick = () => confirmar('Parar de repetir?', 'Deste dia em diante não aparece mais. O que passou continua anotado.', 'Parar', () => { muda(id, 'gasto', { ...g, ate: antes }); depois(); });
-  d.querySelector('#ap').onclick = () => confirmar(parc ? 'Apagar todas as parcelas?' : 'Apagar todas as vezes?', g.desc + ' some de todos os meses.', 'Apagar', () => apagarItem(id), true);
+  d.querySelector('#ap').onclick = () => confirmar(parc ? 'Apagar todas as parcelas?' : 'Apagar todas as vezes?', g.desc + ' some de todos os meses.' + doRoleAviso(id), 'Apagar', () => apagarItem(id), true);
 }
 
 function listaContas(r) {
@@ -973,10 +992,11 @@ function guia() {
   else if (passo === 2) {
     const r = resumo();
     g.innerHTML = cabeca('Quais contas vencem todo mês?') + r.contas.map(c => `<div class="linha"><span>${E(c.nome)}<small>${c.dia ? 'dia ' + c.dia : 'sem dia marcado'}</small></span><b class="n">${R(c.valor)}</b></div>`).join('') +
-      `<form><label class="k">Nome<input class="in" name="nome" maxlength="40" placeholder="Internet"></label><label class="k">Valor<input class="in" name="valor" data-din></label><label class="k">Vence no dia (se quiser)<input class="in" name="dia" type="number" min="1" max="31" inputmode="numeric"></label><label class="k">Como é paga (se quiser)<select class="in" name="meio">${opcoes('', 'parcelado')}</select></label><p class="erro" role="alert"></p><button class="bt">Somar esta conta</button>${r.contas.length ? '<button type="button" class="ln" data-pula>Continuar</button><button type="button" class="ln" data-pula-tudo>Pular tudo e conhecer o Tôm</button>' : pular}</form>`;
-  } else g.innerHTML = cabeca(window.TOM_PASSO3 || 'Quanto separar em cada pote?') + '<form>' + ['Mercado', 'Transporte', 'Lazer'].map(n => `<label class="k">${n}<input class="in" name="${n}" data-din></label>`).join('') + `<p>Pode deixar em R$ 0,00 o que não quiser criar.</p><button class="bt">Pronto</button>${pular}</form>`;
+      `<form><label class="k">Nome<input class="in" name="nome" maxlength="40" placeholder="Internet"></label><label class="k">Valor<input class="in" name="valor" data-din></label><label class="k">Vence no dia (se quiser)<input class="in" name="dia" type="number" min="1" max="31" inputmode="numeric"></label><label class="k">Como é paga (se quiser)<select class="in" name="meio">${opcoes('', 'parcelado')}</select></label><p class="erro" role="alert"></p><button class="bt">Salvar conta</button>${r.contas.length ? '<button type="button" class="ln" data-pula>Continuar</button><button type="button" class="ln" data-pula-tudo>Pular tudo e conhecer o Tôm</button>' : pular}</form>`;
+  } else g.innerHTML = cabeca(window.TOM_PASSO3 || 'Quanto separar em cada pote?') + '<form>' + ['Mercado', 'Transporte', 'Lazer'].map(n => `<label class="k">${n}<input class="in" name="${n}" data-din></label>`).join('') + `<p>Pode deixar em R$ 0,00 o que não quiser criar.</p><p class="erro" role="alert"></p><button class="bt">Pronto</button>${pular}</form>`;
   campos(g);
   const f = g.querySelector('form'), erro = t => f.querySelector('.erro').textContent = t;
+  if (f.Mercado && f.querySelector('.erro')) avisaPotes(f, () => ['Mercado', 'Transporte', 'Lazer'].reduce((t, n) => t + centavos(f[n].value), 0));
   const vai = n => { passo = n; if (n > 3) { passo = 0; marca({ guiado: true }); } else marca({ passo: n }); };
   g.querySelectorAll('[data-pula]').forEach(b => b.onclick = () => vai(passo + 1));
   g.querySelectorAll('[data-pula-tudo]').forEach(b => b.onclick = () => vai(4));
@@ -1004,7 +1024,7 @@ function desenha() {
     const r = resumo();
     desenhaTela(r);
     document.querySelectorAll('#dentro [data-aj]').forEach(x => { if (!x.firstChild) x.innerHTML = ajuda(x.dataset.aj); });
-    const d = $('#dica'), p1 = $('#passos'); if (d) d.innerHTML = dica('inicio'); if (p1) p1.innerHTML = primeirosPassos(r);
+    const d = $('#dica'), p1 = $('#passos'), passos_ = primeirosPassos(r); if (d) d.innerHTML = p1 && passos_ ? '' : dica('inicio'); if (p1) p1.innerHTML = passos_;
   }
 }
 

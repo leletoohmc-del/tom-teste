@@ -122,3 +122,16 @@ header.capsula.some{transform:translateY(calc(-100% - 24px));visibility:hidden;t
 .jtopo{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px}.jtopo .logo{background:none;border:0;padding:0;min-height:44px;font:inherit;font-weight:800;font-size:22px;letter-spacing:-.04em;cursor:pointer;color:var(--i)}
 #jan .jtopo .fechar{margin:0!important}.sairsem{border:2px solid var(--i);border-radius:16px;padding:14px;margin:0 0 12px;display:grid;gap:8px}.sairsem .ln{min-height:44px}
 #aviso{top:auto!important;bottom:86px!important;pointer-events:none}
+
+/* revisão para 9,5 */
+dialog{margin:auto}
+details.mais_{border:0!important;margin:8px 0}details.mais_>summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.mini{min-height:44px;border:2px solid var(--i);border-radius:99px;background:#fff;color:var(--i);padding:0 16px;font:inherit;font-weight:700;font-size:15px;margin:6px 10px 0 0;cursor:pointer}
+@media(max-width:820px){
+.ap{display:flex!important;flex-direction:column;gap:14px}.ap>.l,.ap>div{display:contents}
+.so{order:1}.ga{order:2}.ap h3{order:3;margin:6px 0 0}#ps{order:4}.ap>div>p{order:5;margin:0}#passos{order:6}#contas{order:7}#hi{order:8}#meios{order:9}
+.atalhos{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}.atalhos button{flex:none;white-space:nowrap}
+}
+@media(max-width:820px){.ap #passos{order:6!important}.ap #contas{order:7!important}.ap #hi{order:8!important}}
+@media(max-width:820px){.atalhos{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;overflow:visible}.atalhos button{padding:0 8px;font-size:15px;white-space:nowrap}}
+#cr:empty{display:none}#ms:empty{margin:0;min-height:0}
