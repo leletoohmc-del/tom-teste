@@ -135,3 +135,8 @@ details.mais_{border:0!important;margin:8px 0}details.mais_>summary{min-height:4
 @media(max-width:820px){.ap #passos{order:6!important}.ap #contas{order:7!important}.ap #hi{order:8!important}}
 @media(max-width:820px){.atalhos{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;overflow:visible}.atalhos button{padding:0 8px;font-size:15px;white-space:nowrap}}
 #cr:empty{display:none}#ms:empty{margin:0;min-height:0}
+/* dá pra comprar */
+#dpc{min-height:44px;border:2px dashed var(--i);border-radius:99px;background:#fff;color:var(--i);padding:0 18px;font:inherit;font-weight:700;margin:8px 0;cursor:pointer}
+#resp .jar.compra{display:block;width:120px;margin:12px auto 4px}
+.resposta{text-align:center;margin-bottom:12px}.resposta strong{display:block;font-size:30px;font-weight:900}.resposta.nao strong{color:#cc1f3f}
+#resp .dm{text-align:center}

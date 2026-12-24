@@ -619,6 +619,7 @@ function primeirosPassos(r) {
 const rodape = () => `<div class="rodape"><button type="button" class="ln" data-baixar>Baixar planilha para conferir</button><button type="button" class="ln perigo-txt" data-recomecar>Recomeçar do zero</button></div>`;
 const barraMes = () => {
   sessionStorage.setItem('tomapp-mes', mes);
+  const dpc = $('#dpc'); if (dpc) dpc.hidden = mes !== ymDe(hoje());
   const mais = $('#dentro .mais'); if (mais) mais.textContent = mes === ymDe(hoje()) ? '+ Anotar' : '+ Anotar em ' + nomeMes(mes).split(' ')[0].toLowerCase();
   const agora = ymDe(hoje()), aviso = mes > agora ? '<p class="quando futuro"><b>Previsão.</b> É o que está cadastrado hoje.</p>' : mes < agora ? '<p class="quando">O que aconteceu neste mês.</p>' : '';
   const topo = $('#topo-mes'); if (topo) topo.innerHTML = `<div class="meses"><button type="button" class="ln" data-mes="-1" aria-label="Mês anterior">‹</button><button type="button" class="mesNome" data-calendario aria-haspopup="dialog"><b><span class="longo_">${nomeMes(mes)}</span><span class="curto">${nomeMes(mes).slice(0, 3)} ${mes.slice(0, 4)}</span></b><span aria-hidden="true">▾</span></button><button type="button" class="ln" data-mes="1" aria-label="Mês seguinte">›</button></div>`;
@@ -850,6 +851,45 @@ function abreCampoMes(b) {
 function adicionar() {
   const d = janela(`<h2>O que aconteceu? ${ajuda('adicionar')}</h2>` + dica('adicionar') + '<div class="tipos">' + Object.entries(ESPECIES).map(([k, [n, ex, cor]]) => `<button type="button" data-especie="${k}" style="--c:${cor}"><b>${n}</b><small>${ex}</small></button>`).join('') + '</div>');
   d.querySelectorAll('[data-especie]').forEach(b => b.onclick = () => lancar(b.dataset.especie));
+}
+// "Dá pra comprar?": só calcula. Nada é gravado aqui.
+function respostaCompra(valor, poteId) {
+  const r = resumo(ymDe(hoje())), p = r.potes.find(x => x.id === poteId);
+  if (p) {
+    const fica = p.resta - valor, sobra = r.livre - Math.max(0, -fica);
+    const tom = sobra < 0 ? 'nao' : fica < 0 || fica < p.limite / 5 ? 'aperta' : 'sim';
+    const frase = fica >= 0 ? `Sobrariam ${R(fica)} no pote ${p.nome}.` : `Faltariam ${R(-fica)} no pote ${p.nome}.`;
+    return { tom, frase: frase + (sobra < 0 ? ` No mês faltariam ${R(-sobra)}.` : ` No mês sobrariam ${R(sobra)}.`), agora: p.resta / Math.max(1, p.limite), depois: fica / Math.max(1, p.limite), cor: p.cor };
+  }
+  const sobra = r.livre - valor, base = Math.max(1, r.renda);
+  return { tom: sobra < 0 ? 'nao' : sobra < 10000 ? 'aperta' : 'sim', frase: sobra < 0 ? `Faltariam ${R(-sobra)} no mês.` : `Sobrariam ${R(sobra)} no mês.`, agora: r.livre / base, depois: sobra / base, cor: '#e23d80' };
+}
+function poteCompra(x) {
+  const y = f => 200 - Math.max(0, Math.min(1, f)) * 150, v = 'M30 34H110C126 46 130 56 130 72V178Q130 200 108 200H32Q10 200 10 178V72C10 56 14 46 30 34Z';
+  return `<svg class="jar compra" viewBox="0 0 140 212" aria-hidden="true"><defs><clipPath id="vcompra"><path d="${v}"/></clipPath></defs><g clip-path="url(#vcompra)"><rect width="140" height="212" fill="#fff"/><rect y="${y(x.agora)}" width="140" height="212" fill="${x.cor}"/></g><path d="${v}" fill="none" stroke="#14305c" stroke-width="4"/><rect x="30" y="14" width="80" height="20" rx="6" fill="${x.cor}" stroke="#14305c" stroke-width="4"/><line class="marca" x1="4" x2="136" y1="${Math.min(188, y(x.depois))}" y2="${Math.min(188, y(x.depois))}" stroke="#14305c" stroke-width="4" stroke-dasharray="9 7"/></svg>`;
+}
+function daPraComprar() {
+  if (!resumo(ymDe(hoje())).renda) return janela('<h2>Dá pra comprar?</h2>' + semRendaHTML());
+  const potes = resumo(ymDe(hoje())).potes;
+  const d = janela(`<h2>Dá pra comprar? ${ajuda('comprar')}</h2><form novalidate>${linha('Quanto custa', '<input class="in grande" name="valor" data-din>')}${linha('De qual pote', `<select class="in" name="pote"><option value="">Da sobra (sem pote)</option>${potes.map(p => `<option value="${p.id}">${E(p.nome)}</option>`).join('')}</select>`)}</form><p class="dm">Conta como compra à vista.</p><div id="resp" role="status"></div><p><button type="button" class="bt" data-comprei hidden>Comprei, anotar</button> <button type="button" class="ln" data-fecha>Agora não</button></p>`);
+  campos(d);
+  const f = d.querySelector('form'), resp = d.querySelector('#resp'), comprei = d.querySelector('[data-comprei]');
+  const ve = () => {
+    const valor = centavos(f.valor.value);
+    comprei.hidden = !valor;
+    if (!valor) return resp.innerHTML = '';
+    const x = respostaCompra(valor, f.pote.value);
+    resp.innerHTML = `${poteCompra(x)}<p class="dm">A linha mostra onde o pote fica depois da compra.</p><p class="resposta ${x.tom}"><strong>${{ sim: 'Dá, sim.', aperta: 'Dá, mas aperta.', nao: 'Hoje não.' }[x.tom]}</strong>${E(x.frase)}</p>`;
+  };
+  f.oninput = f.onchange = ve;
+  f.onsubmit = e => e.preventDefault();
+  comprei.onclick = () => {
+    const valor = centavos(f.valor.value), pote = f.pote.value;
+    d.close();
+    if (mes !== ymDe(hoje())) { mes = ymDe(hoje()); sessionStorage.setItem('tomapp-mes', mes); desenha(); } // anota no mês de hoje, o mesmo da resposta
+    lancar('diario');
+    const n = $('#jan form'); n.valor.poe(valor); if (n.pote) { n.pote.value = pote; if (pote) n.pote.closest('details').open = true; }
+  };
 }
 function lancar(especie) {
   const gasta = !['entrada', 'economia'].includes(especie), cartao = especie === 'cartao', potes = resumo().potes;
@@ -1278,5 +1318,5 @@ function iniciar(opcoes) {
   if (s) { S = s; ler(); const destino = location.hash === '#inicio' ? 'inicio' : 'app'; if (location.hash !== '#' + destino) location.hash = destino; navega(); sincronizar(); }
   else navega();
 }
-return { iniciar, porta: modo => { if (!S) formEntrada(modo); }, campoRole, poteRole, abreRole, rodape, cartao: pegaCartao, gastei: () => lancar('diario'), podeGuardar, guardar: guardar_, editarMeta, meta: () => perfil().meta || 0, guardadoAte: () => guardadoAte(mes), ajuda, vazio, botao, semRendaHTML, R, E, campo, campos, centavos, resumo, porMeio, camposMeio, ligaMeio, lerMeio, parcelas, somaMes, anotarMeio: ultimoMeio, anotar, editarPote, definirRenda, barraMes, listaGastos, listaContas, sincronizar, pendentes: () => pendentes.size, mes: () => mes };
+return { iniciar, daPraComprar, porta: modo => { if (!S) formEntrada(modo); }, campoRole, poteRole, abreRole, rodape, cartao: pegaCartao, gastei: () => lancar('diario'), podeGuardar, guardar: guardar_, editarMeta, meta: () => perfil().meta || 0, guardadoAte: () => guardadoAte(mes), ajuda, vazio, botao, semRendaHTML, R, E, campo, campos, centavos, resumo, porMeio, camposMeio, ligaMeio, lerMeio, parcelas, somaMes, anotarMeio: ultimoMeio, anotar, editarPote, definirRenda, barraMes, listaGastos, listaContas, sincronizar, pendentes: () => pendentes.size, mes: () => mes };
 })();
