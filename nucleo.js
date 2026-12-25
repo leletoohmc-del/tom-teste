@@ -59,7 +59,7 @@ async function pede(caminho, { metodo = 'GET', corpo, token, extra } = {}) {
   const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch {}
   if (!r.ok) {
     const cod = d?.error_code || d?.code || '';
-    const msg = { invalid_credentials: 'E-mail ou senha não conferem.', email_not_confirmed: 'Falta confirmar o e-mail. Abra a mensagem que enviamos e toque no link.', user_already_exists: 'Já existe conta com este e-mail.', weak_password: 'Senha fraca. Use pelo menos 8 caracteres.', same_password: 'A senha nova é igual à antiga.', over_email_send_rate_limit: 'O limite de e-mails por hora acabou. Tente mais tarde.', over_request_rate_limit: 'Muitas tentativas. Espere um pouco.', email_address_invalid: 'Este e-mail não foi aceito.' }[cod] || (r.status >= 500 ? 'O servidor não respondeu. Tente de novo.' : 'Não deu certo. Tente de novo.');
+    const msg = { P0001: 'Esse código de convite não existe ou já foi usado.', invalid_credentials: 'E-mail ou senha não conferem.', email_not_confirmed: 'Falta confirmar o e-mail. Abra a mensagem que enviamos e toque no link.', user_already_exists: 'Já existe conta com este e-mail.', weak_password: 'Senha fraca. Use pelo menos 8 caracteres.', same_password: 'A senha nova é igual à antiga.', over_email_send_rate_limit: 'O limite de e-mails por hora acabou. Tente mais tarde.', over_request_rate_limit: 'Muitas tentativas. Espere um pouco.', email_address_invalid: 'Este e-mail não foi aceito.' }[cod] || (r.status >= 500 ? 'O servidor não respondeu. Tente de novo.' : 'Não deu certo. Tente de novo.');
     const e = new Error(msg); e.status = r.status; e.cod = cod; throw e;
   }
   return d;
@@ -1074,14 +1074,15 @@ function formEntrada(modo = 'entrar', aviso = '') {
   const T = { entrar: [window.TOM_TITULO, 'Entrar'], criar: ['Criar conta', 'Criar conta'], esqueci: ['Esqueci a senha', 'Enviar o link'], nova: ['Senha nova', 'Salvar senha'] }[modo];
   const senha = (nome, rotulo, ac) => `<div class="k"><label for="${nome}">${rotulo}</label><input class="in" id="${nome}" name="${nome}" type="password" autocomplete="${ac}" required><button type="button" class="ver" data-ver>Mostrar</button></div>`;
   caixaF.innerHTML = `<form novalidate><h1>${T[0]}</h1>
-    ${modo === 'criar' ? '<div class="k"><label for="nome">Como posso te chamar?</label><input class="in" id="nome" name="nome" maxlength="30" autocomplete="given-name"></div>' : ''}
+    ${modo === 'criar' ? '<div class="k"><label for="nome">Como posso te chamar?</label><input class="in" id="nome" name="nome" maxlength="30" autocomplete="given-name"></div><div class="k"><label for="convite">Código do convite</label><input class="in" id="convite" name="convite" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="TOM-000000" required><p class="q">Quem te convidou manda o código.</p></div>' : ''}
     ${modo !== 'nova' ? '<div class="k"><label for="email">E-mail</label><input class="in" id="email" name="email" type="email" autocomplete="email" required></div>' : ''}
     ${modo === 'entrar' ? senha('senha', 'Senha', 'current-password') : ''}
     ${modo === 'criar' || modo === 'nova' ? senha('senha', 'Senha (pelo menos 8 caracteres)', 'new-password') + senha('senha2', 'Repita a senha', 'new-password') : ''}
     ${modo === 'entrar' || modo === 'criar' ? `<div class="o"><label><input type="checkbox" name="lembrar"> Continuar conectado</label>${modo === 'entrar' ? '<button type="button" class="ln" data-modo="esqueci">Esqueci a senha</button>' : ''}</div><p class="av" hidden>Marque só em aparelho seu.</p>` : ''}
     <p class="erro" role="alert">${E(aviso)}</p><button class="bt">${T[1]}</button>
     <p class="c">${modo === 'entrar' ? 'Primeira vez aqui? <button type="button" class="ln" data-modo="criar"><b>Criar conta</b></button>' : '<button type="button" class="ln" data-modo="entrar"><b>Voltar para entrar</b></button>'}</p>
-    <p class="q">Use a mesma conta no celular e no computador.</p></form>`;
+    ${modo === 'criar' ? '<p class="q">Para o app funcionar, guardamos seu nome, seu e-mail e o que você anotar. Não vendemos seus dados.</p>' : ''}
+    <p class="q">Use a mesma conta no celular e no computador.<br><a class="ln" href="privacidade.html" target="_blank" rel="noopener">Aviso de Privacidade</a></p></form>`;
   const f = caixaF.querySelector('form'), erro = t => f.querySelector('.erro').textContent = t;
   if (f.lembrar) f.lembrar.onchange = () => f.querySelector('.av').hidden = !f.lembrar.checked;
   f.onclick = e => {
@@ -1094,11 +1095,13 @@ function formEntrada(modo = 'entrar', aviso = '') {
     if (modo !== 'nova' && !/^\S+@\S+\.\S+$/.test(email)) return erro('Digite um e-mail válido.');
     if ((modo === 'criar' || modo === 'nova') && (s.length < 8 || s !== f.senha2.value)) return erro(s.length < 8 ? 'A senha precisa de pelo menos 8 caracteres.' : 'As senhas não são iguais.');
     if (modo === 'entrar' && !s) return erro('Digite a senha.');
+    const convite = f.convite?.value.trim().toUpperCase();
+    if (modo === 'criar' && !convite) return erro('Digite o código do convite.');
     const b = f.querySelector('.bt'); b.disabled = true;
     try {
       if (modo === 'entrar') await entrar(email, s, f.lembrar.checked);
       else if (modo === 'criar') {
-        const d = await pede('/auth/v1/signup', { metodo: 'POST', corpo: { email, password: s, data: { nome: f.nome.value.trim() } } });
+        const d = await pede('/auth/v1/signup', { metodo: 'POST', corpo: { email, password: s, data: { nome: f.nome.value.trim(), convite } } });
         if (d.access_token) await abrir(sessaoDe(d, f.lembrar.checked));
         else formEntrada('entrar', 'Quase lá: abra o e-mail que enviamos, toque no link e volte aqui para entrar. Se já tinha conta, é só entrar.');
       } else if (modo === 'esqueci') {
