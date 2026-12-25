@@ -1069,12 +1069,13 @@ function desenha() {
 }
 
 /* ---------- entrar, criar conta, senha ---------- */
+const conviteDoLink = () => (new URLSearchParams(location.search).get('convite') || '').trim().toUpperCase().slice(0, 12);
 function formEntrada(modo = 'entrar', aviso = '') {
   const caixaF = $('#porta');
   const T = { entrar: [window.TOM_TITULO, 'Entrar'], criar: ['Criar conta', 'Criar conta'], esqueci: ['Esqueci a senha', 'Enviar o link'], nova: ['Senha nova', 'Salvar senha'] }[modo];
   const senha = (nome, rotulo, ac) => `<div class="k"><label for="${nome}">${rotulo}</label><input class="in" id="${nome}" name="${nome}" type="password" autocomplete="${ac}" required><button type="button" class="ver" data-ver>Mostrar</button></div>`;
   caixaF.innerHTML = `<form novalidate><h1>${T[0]}</h1>
-    ${modo === 'criar' ? '<div class="k"><label for="nome">Como posso te chamar?</label><input class="in" id="nome" name="nome" maxlength="30" autocomplete="given-name"></div><div class="k"><label for="convite">Código do convite</label><input class="in" id="convite" name="convite" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="TOM-000000" required><p class="q">Quem te convidou manda o código.</p></div>' : ''}
+    ${modo === 'criar' ? '<div class="k"><label for="nome">Como posso te chamar?</label><input class="in" id="nome" name="nome" maxlength="30" autocomplete="given-name"></div><div class="k"><label for="convite">Código do convite</label><input class="in" id="convite" name="convite" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="TOM-000000" value="' + E(conviteDoLink()) + '" required><p class="q">Quem te convidou manda o código.</p></div>' : ''}
     ${modo !== 'nova' ? '<div class="k"><label for="email">E-mail</label><input class="in" id="email" name="email" type="email" autocomplete="email" required></div>' : ''}
     ${modo === 'entrar' ? senha('senha', 'Senha', 'current-password') : ''}
     ${modo === 'criar' || modo === 'nova' ? senha('senha', 'Senha (pelo menos 8 caracteres)', 'new-password') + senha('senha2', 'Repita a senha', 'new-password') : ''}
@@ -1319,7 +1320,7 @@ function iniciar(opcoes) {
   if (h.get('access_token') || h.get('error')) { history.replaceState(null, '', location.pathname + '#entrar'); formEntrada('entrar', h.get('error') ? 'O link venceu. Peça outro.' : 'E-mail confirmado. Agora é só entrar.'); }
   const s = lerSessao();
   if (s) { S = s; ler(); const destino = location.hash === '#inicio' ? 'inicio' : 'app'; if (location.hash !== '#' + destino) location.hash = destino; navega(); sincronizar(); }
-  else navega();
+  else { if (conviteDoLink()) { formEntrada('criar'); location.hash = 'entrar'; } navega(); }
 }
 return { iniciar, daPraComprar, porta: modo => { if (!S) formEntrada(modo); }, campoRole, poteRole, abreRole, rodape, cartao: pegaCartao, gastei: () => lancar('diario'), podeGuardar, guardar: guardar_, editarMeta, meta: () => perfil().meta || 0, guardadoAte: () => guardadoAte(mes), ajuda, vazio, botao, semRendaHTML, R, E, campo, campos, centavos, resumo, porMeio, camposMeio, ligaMeio, lerMeio, parcelas, somaMes, anotarMeio: ultimoMeio, anotar, editarPote, definirRenda, barraMes, listaGastos, listaContas, sincronizar, pendentes: () => pendentes.size, mes: () => mes };
 })();

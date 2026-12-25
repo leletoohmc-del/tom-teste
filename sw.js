@@ -1,5 +1,5 @@
 // abre o app mesmo sem internet (só quando publicado); os dados nunca passam por aqui
-const C = 'tom-24';
+const C = 'tom-25';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['index.html', 'favicon.svg', 'privacidade.html', 'nucleo.js', 'ondas.js', 'comum.css', 'potes.css', 'fontes/Figtree-latin.woff2']))); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
