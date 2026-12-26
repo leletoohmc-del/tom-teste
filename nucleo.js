@@ -323,7 +323,7 @@ let toastT;
 function avisa(t) { const e = $('#aviso'); if (!e) return; e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 6000); }
 function janela(html) {
   let d = $('#jan');
-  d.innerHTML = '<div class="jtopo"><button type="button" class="logo" data-inicio>Tôm.</button><button type="button" class="fechar" data-fecha>Fechar</button></div>' + html;
+  d.innerHTML = '<div class="jtopo"><button type="button" class="logo" data-inicio><span class="mk" aria-label="Tôm" role="img"><span aria-hidden="true">T<svg class="jo" viewBox="-146 -268 292 398" aria-hidden="true"><clipPath id="lgj"><path d="M-62 -108H62C104 -92 128 -52 128 0C128 66 88 112 30 112H-30C-88 112 -128 66 -128 0C-128 -52 -104 -92 -62 -108Z"/></clipPath><g clip-path="url(#lgj)"><g class="ag"><path class="on" d="M-420 -6Q-350 -28 -280 -6T-140 -6T0 -6T140 -6T280 -6T420 -6V300H-420Z" fill="#3868d6"/></g></g><path d="M-62 -108H62C104 -92 128 -52 128 0C128 66 88 112 30 112H-30C-88 112 -128 66 -128 0C-128 -52 -104 -92 -62 -108Z" fill="none" stroke="currentColor" stroke-width="34"/><rect x="-84" y="-160" width="168" height="38" rx="14" fill="currentColor"/><path class="ac" d="M-72 -194L0 -246L72 -194" fill="none" stroke="#ffbe1a" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/></svg>m.</span></span></button><button type="button" class="fechar" data-fecha>Fechar</button></div>' + html;
   d.dataset.sujo = '';
   d.oninput = d.onchange = e => { if (e.target.closest('form')) d.dataset.sujo = '1'; };
   d.onclick = e => {

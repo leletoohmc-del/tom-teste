@@ -1,0 +1,16 @@
+/* logo com o pote e abertura do dia (modelo aprovado pelo CEO) */
+.mk,.mk>span{display:inline-flex;align-items:baseline;letter-spacing:0}
+.jo{width:.62em;height:.845em;margin:0 .055em;overflow:visible;flex:none}
+#ab{position:fixed;inset:0;z-index:90;overflow:hidden;cursor:pointer;color:#fff;font-family:Figtree,Arial;font-weight:900}
+#ab[hidden]{display:none}
+#ab .fu{position:absolute;inset:0;background:#14305c}
+#ab .no{position:absolute;left:50%;top:44%;font-size:min(15.5vw,120px);line-height:1.12;transform:translate(-50%,-50%);white-space:nowrap}
+#ab .gp{position:relative;transform-origin:0 0}
+#ab .gp span{display:inline-block}
+#ab .gp .jo{display:inline-block;vertical-align:baseline;margin-bottom:-.01em}
+#ab .sp{width:.24em}
+#ab .lm{position:relative}
+#ab .pt{position:absolute;left:100%;top:0}
+#ab .l2{letter-spacing:-.045em}
+#ab .su{position:absolute;left:24px;right:24px;top:calc(44% + min(15.5vw,120px)*1.02);text-align:center;font-size:clamp(21px,2.5vw,32px);line-height:1.25;font-weight:600;letter-spacing:-.01em;opacity:0}
+.jtopo .logo{letter-spacing:-.04em}

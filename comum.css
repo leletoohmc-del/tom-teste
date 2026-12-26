@@ -140,3 +140,4 @@ details.mais_{border:0!important;margin:8px 0}details.mais_>summary{min-height:4
 #resp .jar.compra{display:block;width:120px;margin:12px auto 4px}
 .resposta{text-align:center;margin-bottom:12px}.resposta strong{display:block;font-size:30px;font-weight:900}.resposta.nao strong{color:#cc1f3f}
 #resp .dm{text-align:center}
+.linha{flex-wrap:wrap}.linha>:first-child{flex:1 1 7.5em}
